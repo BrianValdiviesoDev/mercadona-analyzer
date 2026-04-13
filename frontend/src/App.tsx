@@ -4,6 +4,8 @@ import Layout from "./components/Layout";
 import TicketsPage from "./pages/TicketsPage";
 import TicketDetailPage from "./pages/TicketDetailPage";
 import AlimentosPage from "./pages/AlimentosPage";
+import InsightsRecentPage from "./pages/InsightsRecentPage";
+import InsightsTopsPage from "./pages/InsightsTopsPage";
 
 const theme = createTheme({
   palette: {
@@ -26,6 +28,8 @@ export default function App() {
             <Route path="tickets" element={<TicketsPage />} />
             <Route path="tickets/:id" element={<TicketDetailPage />} />
             <Route path="alimentos" element={<AlimentosPage />} />
+            <Route path="insights/recent" element={<InsightsRecentPage />} />
+            <Route path="insights/tops" element={<InsightsTopsPage />} />
           </Route>
         </Routes>
       </BrowserRouter>

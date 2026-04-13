@@ -20,6 +20,23 @@ export interface TicketDetail extends Omit<TicketRow, "item_count"> {
   items: ItemRow[];
 }
 
+export interface RecentProductRow {
+  name: string;
+  veces_comprado: number;
+  gasto_total: number;
+  ultima_compra: string;
+  ultimo_precio: number | null;
+}
+
+export interface TopProductRow {
+  rank: number;
+  name: string;
+  veces_comprado: number;
+  unidades_total: number;
+  gasto_total: number;
+  precio_medio: number | null;
+}
+
 export interface AlimentoRow {
   id: number;
   name: string;

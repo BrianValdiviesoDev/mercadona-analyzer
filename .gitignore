@@ -3,3 +3,4 @@ backend/pdfs
 .venv
 .claude
 credentials.json
+.env
