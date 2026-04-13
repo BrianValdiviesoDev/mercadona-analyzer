@@ -99,13 +99,16 @@ def compute_metrics(df: pd.DataFrame) -> pd.DataFrame:
         )
 
         # ── Frecuencia ───────────────────────────────────────────────────────
-        # Días totales de histórico / número de compras (apariciones en tickets)
-        fechas_unicas = group["ticket_date"].dt.date.unique()
-        num_compras   = len(fechas_unicas)
+        # Media de los intervalos entre compras consecutivas.
+        # Con N compras hay N-1 intervalos; necesitamos al menos 2 compras.
+        fechas_unicas = sorted(group["ticket_date"].dt.date.unique())
 
-        if num_compras > 1:
-            dias_historico        = (fechas_unicas.max() - fechas_unicas.min()).days
-            frecuencia_media_dias = dias_historico / num_compras
+        if len(fechas_unicas) > 1:
+            intervalos = [
+                (fechas_unicas[i] - fechas_unicas[i - 1]).days
+                for i in range(1, len(fechas_unicas))
+            ]
+            frecuencia_media_dias = sum(intervalos) / len(intervalos)
         else:
             frecuencia_media_dias = None  # sin histórico suficiente
 

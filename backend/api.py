@@ -3,10 +3,13 @@ api.py
 FastAPI REST API para Mercadona Tracker.
 """
 
+import csv
+import io
 import os
 from typing import Optional
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 from sqlalchemy import create_engine, text
 from sqlalchemy.engine import Engine
@@ -131,6 +134,23 @@ def get_ticket(ticket_id: str):
     return {**dict(ticket), "items": [dict(i) for i in items]}
 
 
+class RecentProductRow(BaseModel):
+    name: str
+    veces_comprado: int
+    gasto_total: float
+    ultima_compra: str
+    ultimo_precio: Optional[float]
+
+
+class TopProductRow(BaseModel):
+    rank: int
+    name: str
+    veces_comprado: int
+    unidades_total: float
+    gasto_total: float
+    precio_medio: Optional[float]
+
+
 @app.get("/api/alimentos", response_model=list[AlimentoRow])
 def list_alimentos():
     eng = get_engine()
@@ -150,5 +170,77 @@ def list_alimentos():
                 categoria
             FROM alimentos
             ORDER BY name
+        """)).mappings().all()
+    return [dict(r) for r in rows]
+
+
+@app.get("/api/insights/recent", response_model=list[RecentProductRow])
+def insights_recent():
+    eng = get_engine()
+    with eng.connect() as conn:
+        rows = conn.execute(text("""
+            SELECT
+                i.name,
+                COUNT(DISTINCT t.id)::int                                                  AS veces_comprado,
+                SUM(i.total_price)::float                                                  AS gasto_total,
+                to_char(MAX(t.date) AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')    AS ultima_compra,
+                (SELECT i2.unit_price::float FROM items i2
+                    JOIN tickets t2 ON t2.id = i2.ticket_id
+                    WHERE i2.name = i.name AND t2.date >= NOW() - INTERVAL '90 days'
+                      AND i2.unit_price IS NOT NULL
+                    ORDER BY t2.date DESC LIMIT 1)                                         AS ultimo_precio
+            FROM items i
+            JOIN tickets t ON t.id = i.ticket_id
+            WHERE t.date >= NOW() - INTERVAL '90 days'
+            GROUP BY i.name
+            ORDER BY MAX(t.date) DESC, i.name
+        """)).mappings().all()
+    return [dict(r) for r in rows]
+
+
+@app.get("/api/insights/tops/names.csv")
+def insights_tops_names_csv():
+    eng = get_engine()
+    with eng.connect() as conn:
+        rows = conn.execute(text("""
+            SELECT DISTINCT i.name
+            FROM items i
+            JOIN tickets t ON t.id = i.ticket_id
+            WHERE t.date >= NOW() - INTERVAL '90 days'
+            ORDER BY i.name
+        """)).mappings().all()
+
+    buf = io.StringIO()
+    writer = csv.writer(buf)
+    writer.writerow(["nombre"])
+    for r in rows:
+        writer.writerow([r["name"]])
+
+    buf.seek(0)
+    return StreamingResponse(
+        iter([buf.getvalue()]),
+        media_type="text/csv",
+        headers={"Content-Disposition": "attachment; filename=alimentos-90dias.csv"},
+    )
+
+
+@app.get("/api/insights/tops", response_model=list[TopProductRow])
+def insights_tops():
+    eng = get_engine()
+    with eng.connect() as conn:
+        rows = conn.execute(text("""
+            SELECT
+                ROW_NUMBER() OVER (ORDER BY COUNT(DISTINCT t.id) DESC, SUM(i.total_price) DESC)::int AS rank,
+                i.name,
+                COUNT(DISTINCT t.id)::int      AS veces_comprado,
+                SUM(i.quantity)::float         AS unidades_total,
+                SUM(i.total_price)::float      AS gasto_total,
+                AVG(i.unit_price)::float       AS precio_medio
+            FROM items i
+            JOIN tickets t ON t.id = i.ticket_id
+            WHERE t.date >= NOW() - INTERVAL '90 days'
+            GROUP BY i.name
+            ORDER BY veces_comprado DESC, gasto_total DESC
+            LIMIT 25
         """)).mappings().all()
     return [dict(r) for r in rows]
