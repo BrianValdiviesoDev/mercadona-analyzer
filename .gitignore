@@ -1,0 +1,5 @@
+__pycache__
+backend/pdfs
+.venv
+.claude
+credentials.json
